@@ -1,0 +1,67 @@
+{
+  "manifest_version": 3,
+  "name": "LocalVault \u2014 Offline Password Manager",
+  "version": "1.0.0",
+  "description": "100% offline, locally encrypted Linux password manager protected by one master password. Zero internet access.",
+  "permissions": [
+    "nativeMessaging",
+    "storage",
+    "alarms",
+    "activeTab",
+    "tabs",
+    "clipboardWrite",
+    "offscreen",
+    "idle"
+  ],
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; connect-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "LocalVault (Offline)",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16_locked.png",
+      "32": "icons/icon32_locked.png",
+      "48": "icons/icon48_locked.png",
+      "128": "icons/icon128_locked.png"
+    }
+  },
+  "background": {
+    "service_worker": "background/service_worker.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content/form_detector.js",
+        "content/autofill.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "autofill-active": {
+      "suggested_key": {
+        "default": "Alt+Shift+L"
+      },
+      "description": "Autofill top matching login on the current page"
+    },
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+P"
+      },
+      "description": "Open LocalVault popup"
+    }
+  }
+}

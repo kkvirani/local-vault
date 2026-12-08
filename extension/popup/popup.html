@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LocalVault</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">&#128274;</span>
+        <div>
+          <div class="brand-name">LocalVault</div>
+          <div class="brand-sub">100% Offline &bull; Local Encrypted</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-lock" class="btn-icon hidden" title="Lock vault now">Lock</button>
+      </div>
+    </header>
+
+    <div id="toast" class="toast hidden" role="status"></div>
+
+    <!-- Error / Disconnected State -->
+    <section id="view-error" class="view hidden">
+      <div class="card center">
+        <h2>Native Host Not Connected</h2>
+        <p id="error-detail" class="muted"></p>
+        <p class="muted small">
+          Run <code>./scripts/install.sh</code> from your cloned <code>local-vault</code> folder on Linux,
+          then reload this extension.
+        </p>
+        <button id="btn-retry-connect" class="btn primary full">Retry Connection</button>
+      </div>
+    </section>
+
+    <!-- First-Run Setup View -->
+    <section id="view-setup" class="view hidden">
+      <div class="card">
+        <h2>Create Master Password</h2>
+        <p class="muted small">
+          All passwords are encrypted locally with <strong>scrypt + AES-256-GCM</strong>.
+          Your master password is never stored and cannot be recovered if forgotten.
+        </p>
+        <form id="form-setup" autocomplete="off">
+          <label class="field">
+            <span>Master Password (min 8 chars)</span>
+            <input id="setup-pw" type="password" required minlength="8" autocomplete="new-password" />
+          </label>
+          <div id="setup-strength" class="strength-bar"><span>Strength: —</span></div>
+          <label class="field">
+            <span>Confirm Master Password</span>
+            <input id="setup-pw2" type="password" required minlength="8" autocomplete="new-password" />
+          </label>
+          <div id="setup-error" class="error-msg hidden"></div>
+          <button id="btn-setup-submit" type="submit" class="btn primary full">Create Encrypted Vault</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Unlock View -->
+    <section id="view-unlock" class="view hidden">
+      <div class="card">
+        <h2>Unlock LocalVault</h2>
+        <p id="unlock-vault-path" class="muted small mono"></p>
+        <form id="form-unlock" autocomplete="off">
+          <label class="field">
+            <span>Master Password</span>
+            <input id="unlock-pw" type="password" required autocomplete="current-password" />
+          </label>
+          <div id="unlock-error" class="error-msg hidden"></div>
+          <button id="btn-unlock-submit" type="submit" class="btn primary full">Unlock</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Main Unlocked View -->
+    <section id="view-main" class="view hidden">
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="vault">Vault</button>
+        <button class="tab" data-tab="generator">Generator</button>
+        <button class="tab" data-tab="settings">Settings</button>
+      </nav>
+
+      <!-- Tab: Vault -->
+      <div id="tab-vault" class="tab-panel active">
+        <div class="toolbar">
+          <input id="search-input" type="search" placeholder="Search logins, URLs, tags... (press /)" />
+          <button id="btn-scan-qr-main" class="btn ghost" title="Scan 2FA QR code on current page">Scan QR</button>
+          <button id="btn-add-entry" class="btn primary">+ Add</button>
+        </div>
+        <div id="qr-quick-bar" class="qr-quick-bar hidden">
+          <span id="qr-quick-msg" class="small"></span>
+          <button id="btn-select-qr-area" class="btn primary small-btn" type="button">Select Area on Page</button>
+        </div>
+
+        <div id="current-site-section" class="section hidden">
+          <div class="section-title">
+            <span>This Website</span>
+            <span id="current-site-host" class="badge"></span>
+          </div>
+          <div id="current-site-list" class="entry-list"></div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">
+            <span>All Logins</span>
+            <span id="all-count" class="muted small">0</span>
+          </div>
+          <div id="all-entries-list" class="entry-list"></div>
+        </div>
+      </div>
+
+      <!-- Tab: Generator -->
+      <div id="tab-generator" class="tab-panel">
+        <div class="card">
+          <div class="gen-output-wrap">
+            <input id="gen-output" type="text" readonly class="mono gen-output" />
+          </div>
+          <div class="row-between">
+            <span id="gen-strength" class="muted small">Entropy: —</span>
+            <div class="btn-group">
+              <button id="btn-gen-refresh" class="btn ghost small-btn">Regenerate</button>
+              <button id="btn-gen-copy" class="btn primary small-btn">Copy</button>
+            </div>
+          </div>
+
+          <div class="seg-control">
+            <button id="mode-random" class="seg active" type="button">Random</button>
+            <button id="mode-passphrase" class="seg" type="button">Passphrase</button>
+          </div>
+
+          <div id="opts-random">
+            <label class="range-row">
+              <span>Length: <strong id="gen-len-val">20</strong></span>
+              <input id="gen-len" type="range" min="8" max="64" value="20" />
+            </label>
+            <div class="checks">
+              <label><input id="gen-upper" type="checkbox" checked /> A-Z</label>
+              <label><input id="gen-lower" type="checkbox" checked /> a-z</label>
+              <label><input id="gen-digits" type="checkbox" checked /> 0-9</label>
+              <label><input id="gen-symbols" type="checkbox" checked /> !@#$</label>
+              <label><input id="gen-no-ambig" type="checkbox" /> No O/0/l/1</label>
+            </div>
+          </div>
+
+          <div id="opts-passphrase" class="hidden">
+            <label class="range-row">
+              <span>Words: <strong id="gen-words-val">5</strong></span>
+              <input id="gen-words" type="range" min="4" max="8" value="5" />
+            </label>
+            <div class="checks">
+              <label><input id="gen-cap" type="checkbox" checked /> Capitalize</label>
+              <label><input id="gen-num" type="checkbox" checked /> Include Number</label>
+            </div>
+            <label class="field">
+              <span>Separator</span>
+              <input id="gen-sep" type="text" value="-" maxlength="3" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Settings & Backup -->
+      <div id="tab-settings" class="tab-panel">
+        <div class="card">
+          <h3>Security Timers</h3>
+          <form id="form-settings">
+            <div class="grid-2">
+              <label class="field">
+                <span>Auto-lock (min)</span>
+                <input id="set-autolock" type="number" min="1" max="240" value="15" />
+              </label>
+              <label class="field">
+                <span>Clear clipboard (sec)</span>
+                <input id="set-clipboard" type="number" min="5" max="300" value="30" />
+              </label>
+            </div>
+            <button type="submit" class="btn primary small-btn">Save Settings</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Import &amp; Encrypted Backup</h3>
+          <div class="stack-sm">
+            <label class="btn ghost full file-btn">
+              Import Chrome / Bitwarden CSV
+              <input id="file-import-csv" type="file" accept=".csv,text/csv" hidden />
+            </label>
+            <button id="btn-export-backup" class="btn ghost full" type="button">
+              Export Encrypted Backup (.lvault)
+            </button>
+            <label class="btn ghost full file-btn">
+              Restore Encrypted Backup (.lvault)
+              <input id="file-restore-backup" type="file" accept=".lvault,.enc" hidden />
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Change Master Password</h3>
+          <form id="form-change-pw" autocomplete="off">
+            <label class="field">
+              <span>Current Master Password</span>
+              <input id="chg-cur" type="password" required />
+            </label>
+            <label class="field">
+              <span>New Master Password (min 8 chars)</span>
+              <input id="chg-new1" type="password" required minlength="8" />
+            </label>
+            <label class="field">
+              <span>Confirm New Master Password</span>
+              <input id="chg-new2" type="password" required minlength="8" />
+            </label>
+            <button type="submit" class="btn primary small-btn">Update Master Password</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Never-Save Websites</h3>
+          <div id="never-save-list" class="muted small">None</div>
+        </div>
+        <div id="security-status-badge" class="muted small center"></div>
+      </div>
+    </section>
+
+    <!-- Entry Add/Edit Modal -->
+    <div id="modal-entry" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="row-between modal-hdr">
+          <h3 id="modal-title">Add Login</h3>
+          <button id="btn-close-modal" class="btn-icon" type="button">&times;</button>
+        </div>
+        <form id="form-entry" autocomplete="off">
+          <input id="entry-id" type="hidden" />
+          <label class="field">
+            <span>Title</span>
+            <input id="entry-title" type="text" required placeholder="e.g. GitHub" />
+          </label>
+          <label class="field">
+            <span>Website URL(s) (one per line)</span>
+            <textarea id="entry-urls" rows="2" placeholder="https://github.com"></textarea>
+          </label>
+          <label class="field">
+            <span>Username / Email</span>
+            <input id="entry-username" type="text" />
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <div class="input-row">
+              <input id="entry-password" type="password" class="mono" />
+              <button id="btn-toggle-pw" type="button" class="btn ghost small-btn">Show</button>
+              <button id="btn-entry-gen" type="button" class="btn ghost small-btn">Gen</button>
+              <button id="btn-entry-copy-pw" type="button" class="btn ghost small-btn">Copy</button>
+            </div>
+          </label>
+          <label class="field">
+            <span>2FA TOTP Secret or otpauth:// URI (optional)</span>
+            <input id="entry-totp" type="text" class="mono" placeholder="JBSWY3DPEHPK3PXP or scan QR below" />
+            <div class="qr-btn-row">
+              <button id="btn-modal-scan-qr" type="button" class="btn ghost small-btn">Scan Page QR</button>
+              <button id="btn-modal-select-qr" type="button" class="btn ghost small-btn">Select Area</button>
+              <label class="btn ghost small-btn file-inline-btn">
+                From Image
+                <input id="file-qr-image" type="file" accept="image/*" hidden />
+              </label>
+            </div>
+          </label>
+          <div id="entry-totp-live" class="totp-box hidden">
+            <span class="mono totp-code" id="entry-totp-code">------</span>
+            <span class="muted small" id="entry-totp-rem">30s</span>
+            <div class="btn-group">
+              <button id="btn-fill-totp" type="button" class="btn primary small-btn">Fill</button>
+              <button id="btn-copy-totp" type="button" class="btn ghost small-btn">Copy</button>
+            </div>
+          </div>
+          <label class="field">
+            <span>Tags (comma-separated)</span>
+            <input id="entry-tags" type="text" placeholder="work, dev" />
+          </label>
+          <label class="field">
+            <span>Notes</span>
+            <textarea id="entry-notes" rows="2"></textarea>
+          </label>
+          <label class="check-inline">
+            <input id="entry-favorite" type="checkbox" /> Favorite
+          </label>
+          <details id="entry-history-wrap" class="history hidden">
+            <summary class="muted small">Password History</summary>
+            <div id="entry-history-list" class="small mono"></div>
+          </details>
+          <div class="row-between modal-footer">
+            <button id="btn-delete-entry" type="button" class="btn danger hidden">Delete</button>
+            <div class="btn-group">
+              <button id="btn-cancel-modal" type="button" class="btn ghost">Cancel</button>
+              <button type="submit" class="btn primary">Save</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+vault.enc
+*.enc
+*.lvault
+*.pem
+*.key
+*.csv
+.env
+.env.*
+backups/
+.DS_Store

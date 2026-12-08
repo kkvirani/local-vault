@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>LocalVault Form Compatibility Test Harness</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; padding: 24px; max-width: 900px; margin: 0 auto; }
+    h1 { color: #93c5fd; }
+    section { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; margin-bottom: 18px; }
+    label { display: block; margin: 8px 0 4px; font-size: 13px; color: #cbd5e1; }
+    input { padding: 8px 10px; width: 280px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; }
+    button { margin-top: 10px; padding: 8px 14px; border-radius: 6px; border: none; background: #2563eb; color: #fff; cursor: pointer; }
+    .honeypot { opacity: 0; position: absolute; left: -9999px; }
+    .hidden-input { display: none; }
+    .status { font-size: 12px; color: #34d399; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h1>LocalVault — Website Form Recognition Test Harness</h1>
+  <p>Serve locally or open in Chrome to test autofill icons, save/update prompts, and anti-phishing protections across modern website patterns.</p>
+
+  <!-- 1. Standard HTML login form + hidden phishing honeypot -->
+  <section>
+    <h2>1. Standard Login Form + Hidden Honeypot Trap</h2>
+    <form id="std-form">
+      <input type="text" name="fake_user" class="honeypot" tabindex="-1" />
+      <input type="password" name="fake_pass" class="hidden-input" />
+      <label for="std-user">Email / Username</label>
+      <input id="std-user" name="username" type="email" autocomplete="username" placeholder="alice@example.com" />
+      <label for="std-pass">Password</label>
+      <input id="std-pass" name="password" type="password" autocomplete="current-password" />
+      <br />
+      <button type="submit">Sign In</button>
+    </form>
+    <div id="std-status" class="status"></div>
+  </section>
+
+  <!-- 2. Form-less React/Vue SPA div login -->
+  <section id="spa-login">
+    <h2>2. Form-less SPA Login (React / Vue style &lt;div&gt; without &lt;form&gt;)</h2>
+    <div>
+      <label for="spa-email">Account Email</label>
+      <input id="spa-email" type="text" placeholder="Enter your email" />
+      <label for="spa-pw">Passphrase</label>
+      <input id="spa-pw" type="password" placeholder="Enter password" />
+      <br />
+      <button type="button" id="spa-btn">Log In</button>
+    </div>
+    <div id="spa-status" class="status"></div>
+  </section>
+
+  <!-- 3. Multi-step login (Google/Microsoft/Okta style) -->
+  <section id="multistep">
+    <h2>3. Multi-Step Login (Step 1 Email -> Step 2 Password)</h2>
+    <div id="ms-step1">
+      <label for="ms-user">Work Email</label>
+      <input id="ms-user" type="email" autocomplete="username" placeholder="user@corp.example" />
+      <br />
+      <button type="button" id="ms-next">Next</button>
+    </div>
+    <div id="ms-step2" style="display:none;">
+      <label for="ms-pw">Password</label>
+      <input id="ms-pw" type="password" autocomplete="current-password" />
+      <br />
+      <button type="button" id="ms-submit">Verify &amp; Sign In</button>
+    </div>
+    <div id="ms-status" class="status"></div>
+  </section>
+
+  <!-- 4. Signup / Change Password form -->
+  <section>
+    <h2>4. Change Password Form (Current + New + Confirm)</h2>
+    <form id="chg-form">
+      <label for="chg-cur">Current Password</label>
+      <input id="chg-cur" type="password" autocomplete="current-password" />
+      <label for="chg-new">New Password</label>
+      <input id="chg-new" type="password" autocomplete="new-password" />
+      <label for="chg-conf">Confirm New Password</label>
+      <input id="chg-conf" type="password" autocomplete="new-password" />
+      <br />
+      <button type="submit">Update Password</button>
+    </form>
+  </section>
+
+  <!-- 5. 2FA OTP field + Search bar (should NOT get autofill icon) -->
+  <section>
+    <h2>5. 2FA OTP Input + Site Search Box (Search must be ignored)</h2>
+    <label for="search-box">Search Docs (must NOT show LocalVault icon)</label>
+    <input id="search-box" type="search" name="search" placeholder="Search..." />
+    <label for="otp-box">6-Digit Authenticator Code</label>
+    <input id="otp-box" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456" />
+  </section>
+
+  <!-- 6. Shadow DOM login component -->
+  <section>
+    <h2>6. Web Component (Open Shadow DOM Login)</h2>
+    <div id="shadow-host"></div>
+  </section>
+
+  <script>
+    document.getElementById("std-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      document.getElementById("std-status").textContent = "Submitted standard form.";
+    });
+    document.getElementById("spa-btn").addEventListener("click", () => {
+      document.getElementById("spa-status").textContent = "Submitted SPA login.";
+    });
+    document.getElementById("ms-next").addEventListener("click", () => {
+      document.getElementById("ms-step1").style.display = "none";
+      document.getElementById("ms-step2").style.display = "block";
+    });
+    document.getElementById("ms-submit").addEventListener("click", () => {
+      document.getElementById("ms-status").textContent = "Submitted multi-step login.";
+    });
+    document.getElementById("chg-form").addEventListener("submit", (e) => e.preventDefault());
+
+    const shadow = document.getElementById("shadow-host").attachShadow({ mode: "open" });
+    shadow.innerHTML = `
+      <style>input{padding:8px;margin:4px 0;display:block;width:260px;}</style>
+      <input type="email" autocomplete="username" placeholder="Shadow DOM email" />
+      <input type="password" autocomplete="current-password" placeholder="Shadow DOM password" />
+    `;
+  </script>
+</body>
+</html>
