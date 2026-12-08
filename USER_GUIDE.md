@@ -69,7 +69,7 @@ sudo pacman -S python python-cryptography openssl
 
 ### Step 1: Clone the repository and run the installer
 ```bash
-git clone <YOUR_GITHUB_REPO_URL> ~/local-vault
+git clone https://github.com/kkvirani/local-vault.git ~/local-vault
 cd ~/local-vault
 ./scripts/install.sh
 ```

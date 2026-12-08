@@ -41,7 +41,7 @@
 ### Install & Load in Chrome
 
 ```bash
-git clone <YOUR_GITHUB_REPO_URL> local-vault
+git clone https://github.com/kkvirani/local-vault.git local-vault
 cd local-vault
 ./scripts/install.sh
 ```
